@@ -42,6 +42,7 @@ export const CONFIG = Object.freeze({
         BASE_URL: import.meta.env.VITE_API_BASE_URL,
         TEAM_ENDPOINT: '/api/user/fetchTeam',
         EVENTS_ENDPOINT: '/api/form/getAllForms',
+        BLOG_ENDPOINT: '/api/blog/getBlog',
     },
 
     /**
@@ -69,6 +70,7 @@ export const CONFIG = Object.freeze({
     CACHE: {
         TEAM_DURATION: parseInt(import.meta.env.VITE_TEAM_CACHE_DURATION) || 120000,
         EVENTS_DURATION: parseInt(import.meta.env.VITE_EVENTS_CACHE_DURATION) || 120000,
+        BLOG_DURATION: parseInt(import.meta.env.VITE_BLOG_CACHE_DURATION) || 120000,
     },
 
     /**
@@ -125,6 +127,7 @@ export const LOG_PREFIX = Object.freeze({
     EVENTS: '[EventsDataManager]',
     GEMINI: '[GeminiAPI]',
     CHATBOT: '[ChatbotAPI]',
+    BLOG: '[BlogDataManager]',
 });
 
 export default CONFIG;

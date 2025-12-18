@@ -52,13 +52,14 @@ const buildApiUrl = () => {
 };
 
 /**
- * Prepares context string from team and events data
+ * Prepares context string from team, events, and blog data
  * @private
  * @param {Array} teamMembers - Array of team member objects
  * @param {Object} events - Events data with upcomingEvents and pastEvents
+ * @param {Array} blogs - Array of blog post objects
  * @returns {string} Formatted context string for AI
  */
-const prepareContext = (teamMembers, events) => {
+const prepareContext = (teamMembers, events, blogs) => {
     const teamContext = `### LIVE TEAM DATA START ###
 Team members list (JSON array, use this data source for current roles/names):
 ${JSON.stringify(teamMembers, null, 2)}
@@ -73,7 +74,12 @@ If there is no upcoming event, mention past events:
 ${JSON.stringify(events.pastEvents, null, 2)}
 ### LIVE PAST EVENT DATA END ###`;
 
-    return `${teamContext}\n\n${eventContext}`;
+    const blogContext = `### LIVE BLOG DATA START ###
+Blog posts list (JSON array, use this data source for blog-related queries):
+${JSON.stringify(blogs, null, 2)}
+### LIVE BLOG DATA END ###`;
+
+    return `${teamContext}\n\n${eventContext}\n\n${blogContext}`;
 };
 
 /**
@@ -98,24 +104,27 @@ const validateAndExtractResponse = (response) => {
 };
 
 /**
- * Generate AI response using Gemini API with team and event context
+ * Generate AI response using Gemini API with team, event, and blog context
  * @async
  * @param {string} query - User's question
  * @param {Array} [teamMembers=[]] - Current team members data
  * @param {Object} [events={upcomingEvents:[], pastEvents:[]}] - Events data
+ * @param {Array} [blogs=[]] - Blog posts data
  * @returns {Promise<string>} AI generated response
  * @throws {Error} If API call fails or response is invalid
  * @example
  * const response = await generateAIResponse(
  *   "Who is the president?",
  *   teamData,
- *   eventsData
+ *   eventsData,
+ *   blogData
  * );
  */
 export const generateAIResponse = async (
     query,
     teamMembers = [],
-    events = { upcomingEvents: [], pastEvents: [] }
+    events = { upcomingEvents: [], pastEvents: [] },
+    blogs = []
 ) => {
     // Input validation
     if (!query || typeof query !== 'string' || query.trim().length === 0) {
@@ -124,7 +133,7 @@ export const generateAIResponse = async (
 
     try {
         // Prepare request
-        const context = prepareContext(teamMembers, events);
+        const context = prepareContext(teamMembers, events, blogs);
         const finalPrompt = `${context}\n\nUser Query: ${query}`;
         const url = buildApiUrl();
 
@@ -183,7 +192,7 @@ export const generateAIResponse = async (
 export const checkGeminiHealth = async () => {
     try {
         const testQuery = "Hello";
-        await generateAIResponse(testQuery, [], { upcomingEvents: [], pastEvents: [] });
+        await generateAIResponse(testQuery, [], { upcomingEvents: [], pastEvents: [] }, []);
         return true;
     } catch (error) {
         console.error(`${LOG_PREFIX.GEMINI} Health check failed:`, error);

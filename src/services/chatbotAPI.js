@@ -12,6 +12,7 @@
 import { generateAIResponse, checkGeminiHealth } from './geminiAPI';
 import { fetchTeamData } from './teamDataManager';
 import { fetchAndCacheEvents } from './eventsDataManager';
+import { fetchBlogData } from './blogDataManager';
 import { ERROR_MESSAGES, LOG_PREFIX } from '../config/constants';
 
 /**
@@ -46,7 +47,7 @@ const chatbotAPI = {
             console.log(`${LOG_PREFIX.CHATBOT} Processing message: "${message.substring(0, 50)}..."`);
 
             // Fetch fresh data in parallel for performance
-            const [teamMembers, eventsData] = await Promise.all([
+            const [teamMembers, eventsData, blogData] = await Promise.all([
                 fetchTeamData().catch(error => {
                     console.error(`${LOG_PREFIX.CHATBOT} Team data fetch failed:`, error);
                     return []; // Return empty array on error
@@ -54,11 +55,15 @@ const chatbotAPI = {
                 fetchAndCacheEvents().catch(error => {
                     console.error(`${LOG_PREFIX.CHATBOT} Events data fetch failed:`, error);
                     return { upcomingEvents: [], pastEvents: [] }; // Return empty on error
+                }),
+                fetchBlogData().catch(error => {
+                    console.error(`${LOG_PREFIX.CHATBOT} Blog data fetch failed:`, error);
+                    return []; // Return empty array on error
                 })
             ]);
 
             // Generate AI response with full context
-            const aiResponse = await generateAIResponse(message, teamMembers, eventsData);
+            const aiResponse = await generateAIResponse(message, teamMembers, eventsData, blogData);
 
             console.log(`${LOG_PREFIX.CHATBOT} Response generated successfully`);
 
@@ -69,6 +74,7 @@ const chatbotAPI = {
                     teamMembersCount: teamMembers.length,
                     upcomingEventsCount: eventsData.upcomingEvents.length,
                     pastEventsCount: eventsData.pastEvents.length,
+                    blogCount: blogData.length,
                     timestamp: new Date().toISOString(),
                 }
             };
@@ -122,6 +128,13 @@ const chatbotAPI = {
 
             results.services.events = eventsTest;
 
+            // Test blog data fetch
+            const blogTest = await fetchBlogData()
+                .then(data => ({ status: 'ok', count: data.length }))
+                .catch(error => ({ status: 'error', message: error.message }));
+
+            results.services.blog = blogTest;
+
             // Test Gemini AI
             const geminiTest = await checkGeminiHealth()
                 .then(ok => ({ status: ok ? 'ok' : 'error' }))
@@ -133,7 +146,8 @@ const chatbotAPI = {
             results.healthy =
                 teamTest.status === 'ok' &&
                 eventsTest.status === 'ok' &&
-                geminiTest.status === 'ok';
+                geminiTest.status === 'ok' &&
+                blogTest.status === 'ok';
 
             console.log(`${LOG_PREFIX.CHATBOT} Health check complete:`, results.healthy ? 'PASS' : 'FAIL');
 
@@ -157,9 +171,10 @@ const chatbotAPI = {
      */
     getStats: async () => {
         try {
-            const [teamData, eventsData] = await Promise.all([
+            const [teamData, eventsData, blogData] = await Promise.all([
                 fetchTeamData(),
                 fetchAndCacheEvents(),
+                fetchBlogData(),
             ]);
 
             return {
@@ -169,6 +184,9 @@ const chatbotAPI = {
                 events: {
                     upcomingCount: eventsData.upcomingEvents.length,
                     pastCount: eventsData.pastEvents.length,
+                },
+                blogs: {
+                    totalBlogs: blogData.length,
                 },
                 timestamp: new Date().toISOString(),
             };
